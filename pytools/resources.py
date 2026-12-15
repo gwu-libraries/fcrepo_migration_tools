@@ -10,10 +10,11 @@ from pytools.utils import uri_to_id
 
 
 class Resource:
-    def __init__(self, id, admin_set, field_defaults=None, **kwargs):
+    def __init__(self, id, admin_set, field_defaults=None, redirect_paths=None, **kwargs):
         self.id = id
         self.admin_set = admin_set
         self.field_defaults = field_defaults
+        self.redirect_paths = redirect_paths
         self.data = {}
         for key, value in kwargs.items():
             self.data[key] = value
@@ -25,6 +26,7 @@ class Resource:
         triples: Iterator,
         mapping: Dict[str, Tuple[str, bool]],
         field_defaults=None,
+        redirect_paths=None
     ):
         """
         Helper method for creating instances of resource classes from Fedora object models
@@ -43,7 +45,12 @@ class Resource:
         # Expect the AdminSet name to be the final element in each "triple"
         # We don't need to include it in the import CSV, but it needs to be set at time of import
         admin_set = triple["adminSet"].value if triple["adminSet"] else None
-        return cls(id=id, admin_set=admin_set, field_defaults=field_defaults, **kwargs)
+        return cls(id=id,
+            admin_set=admin_set,
+            field_defaults=field_defaults,
+            redirect_paths=redirect_paths,
+            **kwargs
+        )
 
     def update(self, field, value):
         # Used for setting visibility and embargoes on the resource, which happens after init
@@ -64,7 +71,13 @@ class Resource:
 
 
 class Work(Resource):
-    pass
+
+    def format_row(self, formatter):
+        # If redirect path given, extract that from the model name
+        # e.g., GwWork ->
+        if self.redirect_paths:
+            self.data["redirect_path"] = self.redirect_paths.get(self.model)
+        return super().format_row(formatter)
 
 
 class Collection(Resource):

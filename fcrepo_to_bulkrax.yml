@@ -8,6 +8,9 @@ migration:
     GwWork: AcademicDocument
     GwEtd: ETD
     GwJournalIssue: JournalIssue
+  redirect_paths:
+    GwWork: work
+    GwEtd: etd
   admin_set:
   pipe_delimited: license,rights_statement,doi,related_url
   change_set: ./bulkrax_change_set.csv

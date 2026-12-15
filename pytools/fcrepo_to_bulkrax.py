@@ -69,6 +69,7 @@ class FedoraGraph:
         path_to_mapping: str,
         models: List[str] | str,
         models_map: Optional[Dict[str, str]] = None,
+        redirect_paths: Optional[Dict[str, str]] = None,
         admin_set: str = "",
         pipe_delimited: Optional[List[str]] = None,
         change_set: Optional[str] = None,
@@ -109,6 +110,7 @@ class FedoraGraph:
         else:
             self.models = models
         self.models_map = models_map or {}
+        self.redirect_paths = redirect_paths or {}
         self.pipe_delimited = pipe_delimited if pipe_delimited else []
         if change_set:
             self.change_set = ChangeSet(change_set)
@@ -180,6 +182,7 @@ class FedoraGraph:
                 triples=g,
                 mapping=self.mapping,
                 field_defaults=self.field_defaults,
+                redirect_paths=self.redirect_paths
             )
 
     def get_filesets(self) -> Iterator[FileSet]:
@@ -292,22 +295,30 @@ class FedoraGraph:
         """Formats each value for Bulkrax, extracting resource identifiers from URI's, and combining duplicate fields using either a semicolon or a pipe."""
         row = data.copy()
         for key, value in data.items():
-            if key in ("id", "parents"):
-                value = uri_to_id(value)
-                if isinstance(value, list):
-                    row[key] = ";".join(value)
-                elif key == "id":
-                    row["bulkrax_identifier"] = value
-                else:
-                    row[key] = value
-            elif key == 'model':
-                new_model = self.models_map.get(value)
-                if new_model:
-                    row[key] = new_model
-            elif (key in self.pipe_delimited) and isinstance(value, list):
-                row[key] = "|".join(value)
-            elif isinstance(value, list):
-                row[key] = "; ".join(value)
+            match (key, value):
+                case ("id" | "parents", value):
+                    value = uri_to_id(value)
+                    if isinstance(value, list):
+                        row[key] = ";".join(value)
+                    elif key == "id":
+                        row["bulkrax_identifier"] = value
+                    else:
+                        row[key] = value
+                case ('model', _):
+                    new_model = self.models_map.get(value)
+                    if new_model:
+                        row[key] = new_model
+                case (key, value) if (key in self.pipe_delimited) and isinstance(value, list):
+                    row[key] = "|".join(value)
+                case ("redirect_path", value) if value:
+                    #https://github.com/samvera/hyrax/blob/main/documentation/redirects.md
+                    value = value.strip("/")
+                    _id = uri_to_id(row["id"])
+                    row["redirect_path_1"] = f"/{value}/{_id}"
+                    row["redirect_is_display_url_1"] = False
+                    del row["redirect_path"]
+                case (key, value) if isinstance(value, list):
+                    row[key] = "; ".join(value)
         # Exclude the original ID from the CSV for export
         del row["id"]
         return row

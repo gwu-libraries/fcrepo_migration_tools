@@ -359,6 +359,7 @@ def graph(request, fcrepo_graph, fcrepo_export, output_path, change_set_path):
         admin_set="Default Admin Set",
         models="GwWork,GwEtd,GwJournalIssue",
         models_map={"GwWork": "AcademicDocument", "GwEtd": "ETD"},
+        redirect_paths={"GwWork": "work", "GwEtd": "etd"},
         pipe_delimited="license,rights_statement,doi,related_url",
         change_set=change_set_path,
         field_defaults={"creator": "The George Washington University"},
@@ -599,6 +600,8 @@ def test_bulkrax_rows_order(graph):
                 "Collections should be emitted first"
             )
         rows = batch.rows
+        for row in rows:
+            print(row)
         already_seen.extend(
             [row["bulkrax_identifier"] for row in rows if row["model"] != "FileSet"]
         )
