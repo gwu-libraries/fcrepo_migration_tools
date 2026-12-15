@@ -355,7 +355,6 @@ class FedoraGraph:
         self.works_with_parents = ChildQueue(lambda x: x.parents)
         self.works_with_parents_filesets = defaultdict(list)
         self.import_counter = Counter()
-        admin_set = (self.admin_set or "").replace(" ", "_").lower()
         if self.admin_set:
             logger.info(f"Getting objects for resources in admin set {self.admin_set}")
         else:
