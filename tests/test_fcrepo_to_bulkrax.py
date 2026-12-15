@@ -358,6 +358,7 @@ def graph(request, fcrepo_graph, fcrepo_export, output_path, change_set_path):
         output_path=output_path,
         admin_set="Default Admin Set",
         models="GwWork,GwEtd,GwJournalIssue",
+        models_map={"GwWork": "AcademicDocument", "GwEtd": "ETD"},
         pipe_delimited="license,rights_statement,doi,related_url",
         change_set=change_set_path,
         field_defaults={"creator": "The George Washington University"},

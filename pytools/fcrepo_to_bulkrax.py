@@ -68,6 +68,7 @@ class FedoraGraph:
         output_path,
         path_to_mapping: str,
         models: List[str] | str,
+        models_map: Optional[Dict[str, str]] = None,
         admin_set: str = "",
         pipe_delimited: Optional[List[str]] = None,
         change_set: Optional[str] = None,
@@ -107,6 +108,7 @@ class FedoraGraph:
             self.models = models.split(",")
         else:
             self.models = models
+        self.models_map = models_map or {}
         self.pipe_delimited = pipe_delimited if pipe_delimited else []
         if change_set:
             self.change_set = ChangeSet(change_set)
@@ -295,12 +297,13 @@ class FedoraGraph:
                 if isinstance(value, list):
                     row[key] = ";".join(value)
                 elif key == "id":
-                    # model_key = re.sub(
-                    #    r"([a-z])([A-Z])", r"\1_\2", data["model"]
-                    # ).lower()
-                    row["bulkrax_identifier"] = value  # f"{model_key}s_{value}"
+                    row["bulkrax_identifier"] = value
                 else:
                     row[key] = value
+            elif key == 'model':
+                new_model = self.models_map.get(value)
+                if new_model:
+                    row[key] = new_model
             elif (key in self.pipe_delimited) and isinstance(value, list):
                 row[key] = "|".join(value)
             elif isinstance(value, list):
