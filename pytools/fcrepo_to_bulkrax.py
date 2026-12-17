@@ -95,7 +95,7 @@ class FedoraGraph:
             self.format_for_bulkrax,
             output_path,
             path_to_root,
-            dry_run,
+            dry_run
         )
         try:
             self.mapping = FedoraGraph.load_mapping(path_to_mapping)
@@ -403,6 +403,7 @@ class FedoraGraph:
             writer.write({"batch": f"{batch.batch_id}", "file": f})
 
     def prepare_imports(self):
+        zips = []
         with open(
             Path(self.batch_handler.output_path)
             / f"migration_{datetime.now().strftime('%Y-%m-%d')}.jsonl",
@@ -413,4 +414,10 @@ class FedoraGraph:
                 for batch in self.prepare_import_batches():
                     self.log_output(writer, batch)
                     if not self.batch_handler.dry_run:
-                        batch.save_zip()
+                        zipped_batch = batch.save_zip()
+                        if zipped_batch:
+                            zips.append(zipped_batch)
+                        else:
+                            logger.error("Failed to create zip file. Exiting")
+                            break
+        return zips

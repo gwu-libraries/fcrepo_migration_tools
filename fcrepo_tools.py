@@ -16,6 +16,7 @@ from yaml import Loader, load
 from pytools.fcrepo_to_bulkrax import FedoraGraph
 from pytools.graph_part import GraphPart
 from pytools.s3_ocfl import S3OcflRepo
+from pytools.utils import S3Handler
 from pytools.verify_migration import Fedora6Graph, MigrationDiff
 
 logging.basicConfig()
@@ -129,9 +130,13 @@ def remove_orphans(objects):
     help="Title of admin set (to override value in YAML file)",
 )
 @click.option("--dry-run", is_flag=True)
-def extract_to_bulkrax(config, admin_set, dry_run):
+@click.option("--stage", is_flag=True)
+def extract_to_bulkrax(config, admin_set, dry_run, stage):
+    staging_options = {}
     with open(config) as f:
         options = load(f, Loader=Loader).get("migration")
+        if stage:
+            staging_options = load(f, Loader=Loader).get("staging")
     if admin_set:
         options["admin_set"] = admin_set
     options["dry_run"] = dry_run
@@ -143,8 +148,31 @@ def extract_to_bulkrax(config, admin_set, dry_run):
         )
         handler.setFormatter(JsonFormatter())
         logger.addHandler(handler)
+    logging.info("Preparing Bulkrax imports from Fedora repository.")
     graph = FedoraGraph(**options)
-    graph.prepare_imports()
+    zipped_files = graph.prepare_imports()
+    if not dry_run and stage:
+        try:
+            metadata = {
+                "user_for_deposit": staging_options["user_for_deposit"],
+                "admin_set": staging_options.get("target_admin_set", "")
+            }
+        except KeyError:
+            logging.error("Required to set user_for_deposit when staging files for import on S3.")
+            raise
+        try:
+            handler = S3Handler(zips=zipped_files,
+                            bucket=staging_options["s3_bucket"],
+                            region=staging_options["region"],
+                            prefix=staging_options.get("prefix"),
+                            metadata=metadata
+            )
+        except KeyError:
+            logging.error("Missing value for staging in configuration file.")
+            raise
+        logging.info("Staging import files to S3.")
+        handler.upload_batches()
+
 
 
 @main.command()

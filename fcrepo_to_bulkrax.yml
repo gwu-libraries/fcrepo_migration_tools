@@ -11,12 +11,18 @@ migration:
   redirect_paths:
     GwWork: work
     GwEtd: etd
-  admin_set:
+  admin_set: # Leave blank to extract all works
   pipe_delimited: license,rights_statement,doi,related_url
   change_set: ./bulkrax_change_set.csv
   batch_size: 100
-  field_defaults:
-    creator: 'The George Washington University'
+  #field_defaults:
+  #  creator: 'The George Washington University'
+staging:
+  target_admint_set: # Used for Bulkrax ingest; will use default if blank
+  user_for_deposit: admin@example.com # Required for Bulkrax
+  s3_bucket: # Required to use S3
+  prefix: # Leave blank to stage zip files at bucket root
+  region: us-east-1
 verfication:
   metadata_map: ./metadata/hyrax-5-metadata-map.yml
   bucket: 'scrc-digcol2'

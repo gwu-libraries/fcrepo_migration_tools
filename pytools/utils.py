@@ -1,15 +1,21 @@
+import asyncio
 import logging
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from contextlib import nullcontext
 from csv import DictWriter
 from datetime import datetime
 from hashlib import md5, sha256
 from io import StringIO
 from pathlib import Path
 from shutil import copy2
-from typing import List
+from typing import Iterable, List, Optional
 from uuid import uuid1
 from zipfile import ZipFile
+
+from aiobotocore.session import get_session
+from botocore.exceptions import ClientError
+from botocore.stub import ANY
 
 from pytools.queue import StaggeredQueue
 
@@ -84,6 +90,46 @@ class DiffLog:
             summary[(entry["error"], entry.get("key"), entry.get("model"))] += 1
         return summary
 
+class S3Handler:
+
+    def __init__(self, bucket, region: str, zips: Iterable[Path], prefix: Optional[str]=None, metadata: Optional[dict[str, str]]=None):
+        self.bucket = bucket
+        self.region = region
+        self.zips = zips
+        self.session = get_session()
+        self.prefix = prefix
+        self.metadata = metadata
+
+    async def upload_zipped_file(self, zip_file: Path):
+        key = f"{self.prefix}/{zip_file.name}" if self.prefix else str(zip_file)
+        try:
+            with open(zip_file, "rb") as f:
+                    _ = await self.client.put_object(Body=f, Bucket=self.bucket, Key=key, Metadata=self.metadata)
+        except ClientError as e:
+            logger.error(f"Error uploading zipfile {zip_file}: {e}")
+            return False
+        return True
+
+    async def _upload_batches(self):
+        async with self.session.create_client(
+            "s3",
+            self.region,
+        ) as client:
+            self.client = client
+            results = await asyncio.gather(*[self.upload_zipped_file(zip_file)
+                for zip_file in self.zips
+            ])
+        return zip(results, self.zips)
+
+    def upload_batches(self):
+        results = asyncio.run(self._upload_batches())
+        # Delete files that have been successfully uploaded to S3
+        for okay, file in results:
+            if okay and Path(file).exists():
+                Path(file).unlink()
+                logger.info(f"Zip file {file} successfully staged and local file deleted.")
+            else:
+                logger.info(f"Zip file {file} could not be staged.")
 
 class BatchResult:
     def __init__(self, batch_id, batch, files_copied, batch_handler):
@@ -127,22 +173,22 @@ class BatchResult:
 
             msg = f"Zip file prepared for batch {self.batch_id}: {str(zipfile_path)}"
             logger.info(msg)
+            return zipfile_path
         except Exception as e:
             error_msg = f"Error creating zipfile for batch {self.batch_id}"
             logger.error(error_msg, e)
-            raise
+            return None
 
 
 class BatchHandler:
     """Handles preparation of batches of data for CSV output"""
 
-    def __init__(self, batch_size, formatter, output_path, path_to_root, dry_run=False):
+    def __init__(self, batch_size, formatter, output_path, path_to_root,  dry_run=False):
         self.batch_size = batch_size
         self.formatter = formatter
         self.output_path = Path(output_path)
         self.path_to_root = path_to_root
         self.dry_run = dry_run
-
         self.resources = []
         self.files_staging = []  # next batch of files to copy
         self.processed = set()

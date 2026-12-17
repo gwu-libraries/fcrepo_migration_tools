@@ -448,9 +448,9 @@ def permissions():
 @pytest.fixture()
 def embargos():
     return {
-        "2v23vt362": ("authenticated", "2026-12-17", "open"),
-        "t722h8817": ("restricted", "2026-12-31", "open"),
-        "05741r680": ("authenticated", "2026-12-17", "open"),
+        "2v23vt362": ("authenticated", "2126-12-17", "open"),
+        "t722h8817": ("restricted", "2126-12-31", "open"),
+        "05741r680": ("authenticated", "2126-12-17", "open"),
     }
 
 
