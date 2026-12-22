@@ -559,7 +559,7 @@ def test_embargos(graph, works, filesets, embargos):
     filesets = [graph.permissions.update_resource(fileset) for fileset in filesets]
     works = [graph.embargos.update_resource(work) for work in works]
     filesets = [graph.embargos.update_resource(fileset) for fileset in filesets]
-
+    # These tests will fail until I update the graph database fixture; the embargos have now expired
     for resource in works + filesets:
         if hasattr(resource, "data"):
             data = resource.data
@@ -600,8 +600,6 @@ def test_bulkrax_rows_order(graph):
                 "Collections should be emitted first"
             )
         rows = batch.rows
-        for row in rows:
-            print(row)
         already_seen.extend(
             [row["bulkrax_identifier"] for row in rows if row["model"] != "FileSet"]
         )
