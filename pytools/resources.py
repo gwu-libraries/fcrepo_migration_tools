@@ -83,8 +83,8 @@ class Work(Resource):
 class Collection(Resource):
     def format_row(self, formatter):
         # Can't have the creator field blank when importing collections
-        if not self.data.get("creator"):
-            self.data["creator"] = self.field_defaults["creator"]
+        if not self.data.get("creator") and self.field_defaults:
+            self.data["creator"] = self.field_defaults.get("creator")
         return super().format_row(formatter)
 
 

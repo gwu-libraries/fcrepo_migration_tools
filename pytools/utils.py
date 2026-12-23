@@ -98,7 +98,8 @@ class S3Handler:
         self.zips = zips
         self.session = get_session()
         self.prefix = prefix
-        self.metadata = metadata
+        if metadata:
+            self.metadata = {k: (v if v else"") for k,v in metadata.items() }
 
     async def upload_zipped_file(self, zip_file: Path):
         key = f"{self.prefix}/{zip_file.name}" if self.prefix else str(zip_file)
@@ -196,6 +197,7 @@ class BatchHandler:
         self.fileset_queue = StaggeredQueue(
             lambda x: x.parents
         )  # Ensures that filesets are not released such that more than one per batch has the same parent
+        self.n = 0 # counter to append to zipped batches for preserving order for import
 
     def current_batch(self, done=False):
         self.done = self.done or done
@@ -218,7 +220,8 @@ class BatchHandler:
             self.files_staging.append(fileset)
             rows.append(fileset.format_row(self.formatter))
         if rows:
-            batch_id = uuid1()
+            batch_id = f"{uuid1()}_{self.n:03}"
+            self.n += 1
             return batch_id, rows
         return None, None
 

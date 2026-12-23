@@ -134,9 +134,10 @@ def remove_orphans(objects):
 def extract_to_bulkrax(config, admin_set, dry_run, stage):
     staging_options = {}
     with open(config) as f:
-        options = load(f, Loader=Loader).get("migration")
+        yaml_opts = load(f, Loader=Loader)
+        options = yaml_opts.get("migration")
         if stage:
-            staging_options = load(f, Loader=Loader).get("staging")
+            staging_options = yaml_opts.get("staging")
     if admin_set:
         options["admin_set"] = admin_set
     options["dry_run"] = dry_run

@@ -1,6 +1,6 @@
 ### Migrating GW ScholarSpace Fedora Repository
 
-This repo contains a few scripts to facilitate the migration of content from our Hyrax 3.6 version of GW ScholarSpace (using Fedora 4.75) to Hyrax 5.x/Fedora 6.x. 
+This repo contains a few scripts to facilitate the migration of content from our Hyrax 3.6 version of GW ScholarSpace (using Fedora 4.75) to Hyrax 5.x with a Postgres backend.
 
 The outline of the process is as follows:
 
@@ -22,7 +22,7 @@ Build the image:
 
 #### Stage 1: Export the Fedora 4 repository
 
-This stage must be run *outside* of a Docker container (alternately, within the Fedora 4 container itself) because of the way in which the export tool creates the object URI's (which must contain `localhost` in order to be valid through the migration process).
+This stage must be run _outside_ of a Docker container (alternately, within the Fedora 4 container itself) because of the way in which the export tool creates the object URI's (which must contain `localhost` in order to be valid through the migration process).
 
 It's recommended that the following process, as well as the subsequent upgrade steps, be run in detachable shell process (using `tmux` or similar).
 
@@ -42,7 +42,8 @@ Because we want to exclude objects outside of `/rest/prod` from the migration (i
 6. Run `bash ./migrate.sh export_rest`
 
 7. Run the following script, providing the path to the exported `rest.ttl` file from step 6: `docker run --rm -v /data/migration/fedora-4.7.5-export:/data fcrepo_pytools remove-audits --ttl /data/rest.ttl `
-  - If you `cat` the `rest.ttl` file in the `/data/fedora-4.7.5-export` directory, you should see only one `ldp:contains` line: `ldp:contains <http://localhost:8984/rest/prod> ;`
+
+- If you `cat` the `rest.ttl` file in the `/data/fedora-4.7.5-export` directory, you should see only one `ldp:contains` line: `ldp:contains <http://localhost:8984/rest/prod> ;`
 
 8. At this point, you can stop the running Fedora 4 service. The rest of the migration prep uses the exported `.ttl` files.
 
@@ -57,4 +58,7 @@ Because we want to exclude objects outside of `/rest/prod` from the migration (i
     - `bulkrax_change_set.csv`: As needed, this file can be populated with identifiers for works and collections (NOT filesets) that require metadata updates during migration. For each resource to be changed, create a new row, and provide one or more new values to be inserted in columns matching columns in a Bulkrax import. For more detailed instructions, see the comments in `pytools/fcrepo_to_bulkrax.py` under the `ChangeSet` class definition.
     - `fcrepo_to_bulkrax.yml`: Ensure paths are correct to configuration files, input and output directories, and custom resource classes to be migrated. Note that paths are relative to the Docker container, not the host.
 
-11. For each Admin Set in the repository, run the following script, updating the argument to the `--admint-set` option accordingly. 
+12. For each Admin Set in the repository, run the following script, updating the argument to the `--admint-set` option accordingly.
+    - `docker run --rm -v /data/migration:/data fcrepo_pytools extract-to-bulkrax --admin-set "Default Admin Set"`
+    - You can add the command line option `--dry-run` to run the extraction without actually copying or zipping any files; the output will be saved to a `.jsonl` file in the `output_paths` directory specified in the YAML file.
+    - Append the `--stage` option to move the zipped files to an S3 bucket (configurable in the YAML file).
